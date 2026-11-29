@@ -1022,14 +1022,21 @@ check("休賽期卻有連勝連敗資料",
       len(fetch.health_check(
           payload("off", "2026-11-15", streaks={"wins": [{}], "losses": []}), ROSTER)), 1)
 
-group("健檢：傷兵名單每輪都更新，所以不分階段都該有人")
+group("健檢：傷兵名單每輪都更新，下限跟著階段走")
 check("例行賽剩 3 人要擋",
       len(fetch.health_check(payload("regular", "2026-06-01", ilBoard=[{}] * 3), ROSTER)), 1)
-# 休賽期會陸續被啟動，剩幾個人是正常的，但整個空掉就是 roster 抓壞了
 check("休賽期剩 3 人不擋",
       fetch.health_check(payload("off", "2026-11-15", ilBoard=[{}] * 3), ROSTER), [])
-check("休賽期整個空掉還是要擋",
-      len(fetch.health_check(payload("off", "2026-11-15", ilBoard=[]), ROSTER)), 1)
+# 60 天 IL 的人休賽期都會被移回 40 人名單，11 月底真的會是 0 人（2026-11-27 實測）。
+# roster 抓壞的話球員索引那條會擋，不靠這條。
+check("休賽期整個空掉是正常的",
+      fetch.health_check(payload("off", "2026-11-29", ilBoard=[]), ROSTER), [])
+check("休賽期 roster 抓壞還是要擋（靠球員索引）",
+      len(fetch.health_check(payload("off", "2026-11-29", ilBoard=[]), {"players": [()] * 400})), 1)
+check("季後賽整個空掉要擋",
+      len(fetch.health_check(payload("post", "2026-10-11", ilBoard=[]), ROSTER)), 1)
+check("春訓整個空掉要擋",
+      len(fetch.health_check(payload("spring", "2026-03-01", ilBoard=[]), ROSTER)), 1)
 
 group("健檢：無條件檢查不受階段影響")
 # 球隊數與球員索引是「API 整個壞掉」的信號，任何階段都該擋

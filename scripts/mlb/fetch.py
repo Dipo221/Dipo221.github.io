@@ -478,10 +478,20 @@ def health_check(payload, players_payload):
     """
     updating = payload.get("updating") or UPDATING_ALL
 
-    # 傷兵名單每一輪都更新，所以不分階段都該有人。50 人是球季中的保守下限，
-    # 休賽期會陸續被啟動，那時候只要不是整個空掉就好。
+    # 傷兵名單每一輪都更新。50 人是球季中的保守下限，季後賽與春訓只要不是整個空掉就好。
+    #
+    # 休賽期下限是 0：60 天 IL 的人規定要在休賽期移回 40 人名單，
+    # 十一月底整個聯盟真的是 0 個傷兵（2026-11-27 起實測，健檢因此連紅了兩天）。
+    # 這不會放掉「roster 抓壞了」——傷兵跟球員索引是同一個迴圈抓的，
+    # 上面 1000 人的檢查已經守住那一條。休賽期唯一看不出來的是 IL 狀態碼改格式，
+    # 那個春訓一開打、下限回到 1 就會被抓到。
     il = len(payload.get("ilBoard", []))
-    floor = 50 if updating.get("batting") else 1
+    if updating.get("batting"):
+        floor = 50
+    elif payload.get("phase") == "off":
+        floor = 0
+    else:
+        floor = 1
     if il < floor:
         problems.append("傷兵只有 %d 人，太少了（下限 %d）" % (il, floor))
 
