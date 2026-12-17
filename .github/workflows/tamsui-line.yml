@@ -1,4 +1,4 @@
-# 每週把淡水線三張看板（淡水、紅樹林往台北，台北車站往淡水）的時刻表
+# 每週把國定假日清單，和淡水線三張看板（淡水、紅樹林往台北，台北車站往淡水）的時刻表
 # 從 TDX 抓下來，整理成 tools/tamsui-line/timetable.json。
 #
 # 前端只讀這份靜態 JSON：TDX 一定要帶金鑰，放進前端等於公開，
@@ -43,6 +43,11 @@ jobs:
           TDX_CLIENT_SECRET: ${{ secrets.TDX_CLIENT_SECRET }}
         run: python scripts/tamsui-line/fetch.py --raw "$RUNNER_TEMP/tdx-raw.json"
 
+      # 決定哪天用假日時刻表。不用金鑰；跟時刻表分開抓，任一邊失敗不會拖累另一邊已寫好的檔
+      - name: 抓國定假日
+        if: always()
+        run: python scripts/tamsui-line/holidays.py
+
       # TDX 的原始回應留一份在 Actions 上（7 天），健檢失敗時才看得到 TDX 實際回了什麼。
       # 不進版控：裡面沒有前端要的東西，只是除錯用。
       # 換 token 就失敗的話根本沒有這個檔，ignore 讓這步安靜略過，不蓋掉真正的錯誤。
@@ -55,14 +60,17 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      # always()：時刻表或假日其中一邊失敗時，那邊的程式本來就不會寫檔，
+      # 另一邊抓好的照樣 commit。整輪最後還是會標紅，失敗不會被吃掉。
       - name: 有變動才 commit
+        if: always()
         run: |
-          if [ -z "$(git status --porcelain tools/tamsui-line/timetable.json)" ]; then
-            echo "時刻表沒有變動，這輪不 commit"
+          if [ -z "$(git status --porcelain tools/tamsui-line/timetable.json tools/tamsui-line/holidays.json)" ]; then
+            echo "時刻表和假日都沒有變動，這輪不 commit"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add tools/tamsui-line/timetable.json
+          git add tools/tamsui-line/timetable.json tools/tamsui-line/holidays.json
           git commit -m "chore: 更新淡水線時刻表 $(date -u '+%Y-%m-%d')"
           git push || (git pull --rebase --autostash && git push)

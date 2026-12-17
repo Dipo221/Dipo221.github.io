@@ -1,0 +1,232 @@
+/*
+ * 沿用首頁 style.css 的變數，這裡只補這個工具特有的東西。
+ * 刻意沒有新增任何顏色：「只到北投」和「末班快到了」都用既有的 muted / accent 表達。
+ * 暖色區間是 open-now 狀態色的地盤，這頁不去碰。
+ */
+
+/* 理由同 open-now：.container 的權重比 main 高，要用 main.container 才蓋得過 */
+main.container {
+  padding-top: 28px;
+}
+
+.hero-compact {
+  padding: 56px 0 32px;
+}
+
+/* tagline 裡有時間，數字等寬才不會每分鐘跳動 */
+#service {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 選站 ---------- */
+
+.stations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+/* 圓角鈕的標準手感：9px 15px、0.9375rem、行高 1.6，加 1px 框剛好 44px 高 */
+.station {
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  white-space: nowrap;
+  padding: 9px 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color var(--speed), background-color var(--speed), color var(--speed);
+}
+
+.station:hover {
+  border-color: var(--accent);
+}
+
+.station:active {
+  background: var(--accent-soft);
+}
+
+.station[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.station:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* ---------- 下一班（大字） ---------- */
+
+.next {
+  padding: 16px 16px 18px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  box-shadow: 0 0 28px -10px var(--glow);
+}
+
+.next p {
+  margin: 0;
+}
+
+.next-label {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.next .next-wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  margin: 2px 0 4px;
+}
+
+/* 這頁最大的字，而且是數字——顯示字體的效益都在這裡 */
+.next-num {
+  font-family: var(--font-display);
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.next-num.is-now {
+  font-size: 2.5rem;
+  color: var(--accent);
+}
+
+.next-unit {
+  font-size: 1.25rem;
+  color: var(--muted);
+  margin-right: 6px;
+}
+
+.next-meta {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 先進站的是北投車。不用警告色（那是 open-now 的），用 accent 的淡底標出來 */
+.next .next-warn {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  font-size: var(--fs-sm);
+}
+
+/* 末班走了，換成明天首班：拿掉光暈和強調條，安靜一點 */
+.next.is-over {
+  border-left-color: var(--border);
+  box-shadow: none;
+}
+
+.next.is-over .next-label {
+  color: var(--text);
+}
+
+/* ---------- 末班 ---------- */
+
+.last-train {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.last-train.is-urgent {
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ---------- 接下來的班次 ---------- */
+
+#later {
+  margin-top: 32px;
+}
+
+.departures {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dep {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.dep:last-child {
+  border-bottom: 0;
+}
+
+.dep-time {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  min-width: 3.2em;
+}
+
+.dep-dest {
+  flex: 1;
+  min-width: 0;
+}
+
+.dep-wait {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* 上面大字那班。用 accent 標時間和等待，跟大字卡片的強調條同色，一眼對得起來 */
+.dep.is-next .dep-time,
+.dep.is-next .dep-wait {
+  color: var(--accent);
+}
+
+/* 只到北投的車：整列退到次要，但不刪掉——知道它存在，才不會看到車進站就上去 */
+.dep.is-short .dep-time {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.badge {
+  flex: 0 0 auto;
+  font-size: var(--fs-xs);
+  padding: 1px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+}
+
+/* ---------- 來源 ---------- */
+
+.source {
+  margin: 40px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .station {
+    transition: none;
+  }
+}

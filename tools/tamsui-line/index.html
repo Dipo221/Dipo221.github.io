@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>下一班淡水線</title>
+  <meta name="description" content="淡水、紅樹林往台北，和台北車站回淡水的下一班捷運" />
+  <!--
+    theme.js 要排在樣式表前面，而且不能加 defer——
+    data-theme 必須在第一次 paint 之前設好，晚一步就會閃一下深色。
+    這頁沒有切換鈕，只是跟著首頁選好的主題走。
+    ?v= 是給瀏覽器快取用的版本號，改到這些檔案時記得一起加一。
+  -->
+  <link rel="preload" as="font" type="font/woff2" href="../../fonts/space-grotesk-latin.woff2" crossorigin />
+  <script src="../../theme.js?v=1"></script>
+  <link rel="stylesheet" href="../../style.css?v=12" />
+  <link rel="stylesheet" href="style.css?v=1" />
+</head>
+<body>
+  <header class="hero hero-compact">
+    <div class="container">
+      <h1>下一班淡水線</h1>
+      <p class="tagline" id="service">載入中⋯</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="stations" id="stations" role="group" aria-label="從哪站上車"></div>
+
+    <section class="next" id="next" aria-live="polite" hidden></section>
+    <p class="last-train" id="last" hidden></p>
+
+    <section id="later" hidden>
+      <h2>接下來的班次</h2>
+      <ol class="departures" id="list"></ol>
+    </section>
+
+    <p class="source" id="source">
+      時刻表來自交通部 TDX（臺北捷運），每週自動更新。實際發車以站內公告為準。
+    </p>
+  </main>
+
+  <footer class="container">
+    <p><a href="../../">← 回首頁</a></p>
+  </footer>
+
+  <script src="schedule.js?v=1"></script>
+  <script src="script.js?v=1"></script>
+</body>
+</html>

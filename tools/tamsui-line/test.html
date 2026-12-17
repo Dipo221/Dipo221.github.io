@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>schedule.js 測試</title>
+  <!--
+    沒有 build step 也沒有 node，所以測試就是一個網頁：打開就跑，紅的就是壞了。
+    測資的班次是從 timetable.json 真實資料挑出來的關鍵幾班（北投區間車、過午夜的末班），
+    日期用 2026 年真的國定假日。
+    跟 open-now 的測試頁一樣不載 theme.js，固定深色，紅綠才讀得出來。
+  -->
+  <link rel="stylesheet" href="../../style.css?v=12" />
+  <style>
+    body { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+    .summary { padding: 12px 16px; border-radius: 8px; font-weight: 700; margin: 16px 0; }
+    .summary.pass { background: rgba(110, 231, 168, 0.15); color: #6ee7a8; }
+    .summary.fail { background: rgba(248, 113, 113, 0.15); color: #f87171; }
+    .group { margin-top: 22px; font-weight: 700; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+    .case { padding: 3px 0 3px 44px; position: relative; font-size: 0.88rem; line-height: 1.5; }
+    .case::before { position: absolute; left: 0; top: 4px; font-size: 0.62rem; }
+    .case.ok::before { content: "PASS"; color: #6ee7a8; }
+    .case.no::before { content: "FAIL"; color: #f87171; }
+    .case.no { background: rgba(248, 113, 113, 0.1); }
+    .detail { color: #f87171; padding-left: 44px; font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="container"><h1>schedule.js 測試</h1></div>
+  </header>
+  <main class="container" id="out"></main>
+  <footer class="container"><p><a href="./">← 回工具</a></p></footer>
+
+  <script src="schedule.js?v=1"></script>
+  <script>
+    const out = document.getElementById("out");
+    let passed = 0;
+    let failed = 0;
+
+    function group(title) {
+      const el = document.createElement("div");
+      el.className = "group";
+      el.textContent = title;
+      out.appendChild(el);
+    }
+
+    function check(label, actual, expected) {
+      const same = JSON.stringify(actual) === JSON.stringify(expected);
+      same ? passed++ : failed++;
+      const el = document.createElement("div");
+      el.className = "case " + (same ? "ok" : "no");
+      el.textContent = label;
+      out.appendChild(el);
+      if (!same) {
+        const d = document.createElement("div");
+        d.className = "detail";
+        d.textContent = "實際 " + JSON.stringify(actual) + "\n預期 " + JSON.stringify(expected);
+        out.appendChild(d);
+      }
+    }
+
+    // 台北時間的某一刻。測試在哪個時區的電腦上跑都要一樣
+    const at = (s) => new Date(s + "+08:00");
+
+    const WEEKDAY = ["Mo", "Tu", "We", "Th", "Fr"];
+    // 台北車站往淡水，挑真實資料裡的關鍵幾班
+    const board = {
+      station: "R10",
+      services: [
+        { days: WEEKDAY, trains: [
+          { t: "06:00", dest: "R28" },
+          { t: "07:01", dest: "R22" },
+          { t: "23:08", dest: "R22" },
+          { t: "23:12", dest: "R28" },
+          { t: "24:25", dest: "R28" },
+          { t: "24:36", dest: "R28" },
+        ] },
+        { days: ["Sa"], trains: [{ t: "06:05", dest: "R28" }, { t: "24:30", dest: "R28" }] },
+        { days: ["Su", "PH"], trains: [{ t: "06:10", dest: "R28" }, { t: "24:20", dest: "R28" }] },
+      ],
+    };
+    const holidays = { "2026-12-25": "行憲紀念日", "2026-10-10": "國慶日" };
+    const opts = { holidays: holidays, target: "R28" };
+    const brief = (list) => list.map((x) => x.time + (x.short ? " 北投" : ""));
+
+    group("營運日時鐘");
+    {
+      const m1 = Schedule.serviceMoment(Schedule.taipeiParts(at("2026-12-17T22:30:00")));
+      check("晚上 22:30 是當天", [m1.date, m1.sec], ["2026-12-17", 81000]);
+      const m2 = Schedule.serviceMoment(Schedule.taipeiParts(at("2026-12-18T01:00:00")));
+      check("凌晨 01:00 算前一天的 25:00", [m2.date, m2.sec], ["2026-12-17", 90000]);
+      const m3 = Schedule.serviceMoment(Schedule.taipeiParts(at("2026-12-18T04:00:00")));
+      check("04:00 是新的一天", [m3.date, m3.sec], ["2026-12-18", 14400]);
+      const m4 = Schedule.serviceMoment(Schedule.taipeiParts(at("2027-01-01T00:30:00")));
+      check("跨年夜的凌晨還是 12/31", m4.date, "2026-12-31");
+      check("24:36 顯示成 00:36", Schedule.displayTime("24:36"), "00:36");
+      check("06:00 不變", Schedule.displayTime("06:00"), "06:00");
+    }
+
+    group("選哪張表");
+    {
+      const day = (y, m, d, dow) => ({ y, m, d, dow });
+      check("週四是 Th", Schedule.dayCode(day(2026, 12, 17, 4), holidays), "Th");
+      check("週六是 Sa", Schedule.dayCode(day(2026, 12, 19, 6), holidays), "Sa");
+      check("行憲紀念日（週五）是 PH", Schedule.dayCode(day(2026, 12, 25, 5), holidays), "PH");
+      check("國慶日碰上週六也算 PH", Schedule.dayCode(day(2026, 10, 10, 6), holidays), "PH");
+      const noPH = { services: [{ days: ["Su"], trains: [{ t: "06:10", dest: "R28" }] }] };
+      check("沒有假日表就退回週日的", Schedule.serviceFor(noPH, "PH").trains[0].t, "06:10");
+      check("沒有週日表也沒有假日表就是 null", Schedule.serviceFor({ services: [] }, "PH"), null);
+    }
+
+    group("平日晚上，從台北車站回淡水");
+    {
+      const p = Schedule.plan(board, at("2026-12-17T23:00:00"), opts);
+      check("用平日表", p.code, "Th");
+      check("北投區間車列出來、但標成北投", brief(p.upcoming), ["23:08 北投", "23:12", "00:25", "00:36"]);
+      check("下一班到淡水的跳過北投車", p.next.time, "23:12");
+      check("要等 12 分鐘", p.next.wait, 12 * 60);
+      check("末班 00:36", p.last.time, "00:36");
+      check("末班還要等 96 分鐘", p.last.wait, 96 * 60);
+      check("還有車，沒有明天", p.tomorrow, null);
+    }
+
+    group("剛好在發車的那一分鐘");
+    {
+      const p = Schedule.plan(board, at("2026-12-17T23:12:30"), opts);
+      check("23:12 那班還在", p.next.time, "23:12");
+      check("等待秒數是負的，畫面自己顯示成「發車中」", p.next.wait, -30);
+      const q = Schedule.plan(board, at("2026-12-17T23:13:00"), opts);
+      check("過了那一分鐘就換下一班", q.next.time, "00:25");
+    }
+
+    group("過午夜：還在前一天的營運日");
+    {
+      const p = Schedule.plan(board, at("2026-12-18T00:30:00"), opts);
+      check("週五 00:30 還是用週四的表", p.code, "Th");
+      check("下一班是 00:36 的末班", p.next.time, "00:36");
+      check("下一班就是末班", p.next.t === p.last.t, true);
+    }
+
+    group("末班走了");
+    {
+      const p = Schedule.plan(board, at("2026-12-18T00:40:00"), opts);
+      check("沒有下一班", p.next, null);
+      check("末班照樣回傳", p.last.time, "00:36");
+      check("明天是週五", [p.tomorrow.date, p.tomorrow.code], ["2026-12-18", "Fr"]);
+      check("明天首班 06:00", p.tomorrow.first.time, "06:00");
+      check("還要等 5 小時 20 分", p.tomorrow.first.wait, (5 * 60 + 20) * 60);
+
+      const late = Schedule.plan(board, at("2026-12-25T01:00:00"), opts);
+      check("隔天是國定假日就用假日表的首班", [late.tomorrow.code, late.tomorrow.holiday, late.tomorrow.first.time],
+        ["PH", "行憲紀念日", "06:10"]);
+    }
+
+    group("國定假日當天");
+    {
+      const p = Schedule.plan(board, at("2026-12-25T10:00:00"), opts);
+      check("用 PH 表、帶假日名稱", [p.code, p.holiday], ["PH", "行憲紀念日"]);
+      check("下一班是假日表的", p.next.time, "00:20");
+    }
+
+    group("沒有指定目的地（淡水、紅樹林往台北）");
+    {
+      const p = Schedule.plan(board, at("2026-12-17T23:00:00"), { holidays: holidays });
+      check("沒有車被標成北投", p.upcoming.some((x) => x.short), false);
+      check("下一班就是最近那班", p.next.time, "23:08");
+      check("count 限制班數", Schedule.plan(board, at("2026-12-17T05:00:00"), { count: 2 }).upcoming.length, 2);
+    }
+
+    /* ---------------------------------------------------------- */
+
+    const summary = document.createElement("div");
+    summary.className = "summary " + (failed ? "fail" : "pass");
+    summary.textContent = failed
+      ? `${failed} 個失敗 / 共 ${passed + failed} 個`
+      : `全部通過（${passed} 個）`;
+    out.insertBefore(summary, out.firstChild);
+    document.title = (failed ? `${failed} FAIL` : "PASS") + " — schedule.js 測試";
+  </script>
+</body>
+</html>

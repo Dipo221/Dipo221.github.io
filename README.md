@@ -14,7 +14,7 @@ MingYang 的個人首頁，透過 GitHub Pages 發布於 <https://dipo221.github
 | 標頭 | 名字、一句 tagline，右上角一顆主題切換鈕（只有首頁有這顆） |
 | 關於我 | 研究：TKU 人工智慧機器人碩士班／工讀：味全龍 商品部 |
 | ICLab | 一句說明加一張卡片，進到實驗室自己的頁面 `lab/` |
-| 實用 | 真的會拿來查東西的小工具：現在吃什麼 |
+| 實用 | 真的會拿來查東西的小工具：現在吃什麼、下一班淡水線 |
 | 棒球 | MLB 追蹤、MLB 球員筆記（另一個 repo）、Fantasy Baseball Agent（Hugging Face 上的 app，開新分頁） |
 | 趣味 | 玩的：uiia cat、Disi、Time Locker Remake（另一個 repo 的遊戲） |
 | 連結 | GitHub、Email |
@@ -63,13 +63,20 @@ variable woff2，22 KB）當顯示字體，中文靠 CSS 的逐字元 fallback �
 
 ## 小工具
 
-四個，各自一個資料夾，細節寫在各自的 README。
+五個，各自一個資料夾，細節寫在各自的 README。
 
 **🍜 現在吃什麼** — `tools/open-now/`
 看淡水現在有哪些店還開著，店家資料手動維護在 `places.json`。
 標籤篩選會自己挑該露出哪幾個，鈕上的數字是「現在有開」的家數。
 連點時鐘五下會開出編輯介面，存檔直接 commit 回這個 repo。
 → [README](tools/open-now/README.md)
+
+**🚇 下一班淡水線** — `tools/tamsui-line/`
+三張看板：淡水、紅樹林往台北，台北車站回淡水。大字倒數下一班，末班一小時內會提醒。
+台北車站往北的車約四成只開到北投，那些會標出來、不算進「下一班」和「末班」。
+時刻表由 GitHub Actions 每週從交通部 TDX 抓一次（要金鑰，放在 repo secrets
+`TDX_CLIENT_ID`、`TDX_CLIENT_SECRET`），國定假日清單一起抓，前端只讀兩份靜態 JSON。
+過午夜的班次記成 `24:36` 這種營運日時鐘，排序才不會跑到早上首班前面。
 
 **🐈 uiia cat** — `tools/uiia-cat/`
 點一下貓就轉並發出聲音，次數是全世界一起累積的。
@@ -103,10 +110,11 @@ variable woff2，22 KB）當顯示字體，中文靠 CSS 的逐字元 fallback �
 ├── lab/                ICLab 頁
 ├── tools/<名稱>/       一個工具一個資料夾，各帶自己的 index.html / style.css / script.js
 ├── scripts/mlb/        抓 MLB 資料的 Python（只在 CI 跑，不是網頁的一部分）
-└── .github/workflows/  mlb.yml
+├── scripts/tamsui-line/ 抓淡水線時刻表和國定假日的 Python（同上）
+└── .github/workflows/  mlb.yml、tamsui-line.yml
 ```
 
-**測試**：`tools/open-now/test.html`、`tools/cat-room/test.html`、`tools/mlb/test.html`
+**測試**：`tools/open-now/test.html`、`tools/cat-room/test.html`、`tools/mlb/test.html`、`tools/tamsui-line/test.html`
 ——瀏覽器打開就跑，手寫 runner，不用裝任何東西。改到那幾支純邏輯的檔案就看一下是不是全綠。
 
 **MLB 的排程**（`.github/workflows/mlb.yml`）：一小時點火三次。
