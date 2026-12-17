@@ -2,8 +2,10 @@
 """
 parse.py 的測試。跑法：python scripts/tamsui-line/test_parse.py
 
-測資是照 TDX StationTimeTable 的欄位手寫的小樣本，還不是實際抓下來的資料。
-第一次跑完 workflow、看到真實回應之後，要換成從原始回應裡截的片段。
+前半是手寫的小樣本，用來測邊界情況（支線、到站不發車、重複班次）。
+最後一段 REAL 是 2026-12-17 第一次跑 workflow 時從 TDX 原始回應截下來的，
+只把 Timetables 剪成頭尾各兩班——欄位、拼錯的 DestinationStaionID、
+四國語言的站名都是 TDX 實際回的樣子。
 CI 會跑這支，失敗就讓整個 workflow 停下來，不拿壞掉的 parser 去產資料。
 """
 
@@ -110,6 +112,22 @@ check("同一天屬於兩張表", parse.check_board(overlap, 1),
       ["淡水(R28) 的 Su 同時屬於 2 張班表，前端會不知道用哪張"])
 check("空的看板", parse.check_board({"station": "R10", "stationName": "", "services": []}, 1),
       ["?(R10) 這幾天沒有班表：Mo,Tu,We,Th,Fr,Sa,Su"])
+
+# ---------- 真實資料：台北車站往淡水，平日 ----------
+# 北投是 R-2 路線的區間車、淡水是 R-1；兩筆的 Direction 都是 0。
+REAL = [
+    {"RouteID": "R-2", "StationID": "R10", "StationName": {"Zh_tw": "台北車站", "En": "Taipei Main Station", "Ja": "台北駅", "Ko": "타이베이 역"}, "Direction": 0, "DestinationStaionID": "R22", "DestinationStationName": {"Zh_tw": "北投", "En": "Beitou", "Ja": "北投", "Ko": "베이터우"}, "Timetables": [{"Sequence": 1, "DepartureTime": "07:01", "TrainType": 0}, {"Sequence": 2, "DepartureTime": "07:16", "TrainType": 0}, {"Sequence": 114, "DepartureTime": "22:58", "TrainType": 0}, {"Sequence": 115, "DepartureTime": "23:08", "TrainType": 0}], "ServiceDay": {"ServiceTag": "平日", "Monday": True, "Tuesday": True, "Wednesday": True, "Thursday": True, "Friday": True, "Saturday": False, "Sunday": False, "NationalHolidays": False}},
+    {"RouteID": "R-1", "StationID": "R10", "StationName": {"Zh_tw": "台北車站", "En": "Taipei Main Station", "Ja": "台北駅", "Ko": "타이베이 역"}, "Direction": 0, "DestinationStaionID": "R28", "DestinationStationName": {"Zh_tw": "淡水", "En": "Tamsui", "Ja": "淡水", "Ko": "단수이"}, "Timetables": [{"Sequence": 1, "DepartureTime": "06:00", "TrainType": 0}, {"Sequence": 2, "DepartureTime": "06:10", "TrainType": 0}, {"Sequence": 153, "DepartureTime": "00:25", "TrainType": 0}, {"Sequence": 154, "DepartureTime": "00:36", "TrainType": 0}], "ServiceDay": {"ServiceTag": "平日", "Monday": True, "Tuesday": True, "Wednesday": True, "Thursday": True, "Friday": True, "Saturday": False, "Sunday": False, "NationalHolidays": False}},
+]
+board, dests = parse.build_board(REAL, "R10", "north")
+check("真實資料：站名", board["stationName"], "台北車站")
+check("真實資料：平日一張表", [s["days"] for s in board["services"]], [["Mo", "Tu", "We", "Th", "Fr"]])
+check("真實資料：北投區間車併進來、末班過午夜排最後",
+      [(x["t"], x["dest"]) for x in board["services"][0]["trains"]],
+      [("06:00", "R28"), ("06:10", "R28"), ("07:01", "R22"), ("07:16", "R22"),
+       ("22:58", "R22"), ("23:08", "R22"), ("24:25", "R28"), ("24:36", "R28")])
+check("真實資料：終點對照", dests, {"R22": "北投", "R28": "淡水"})
+check("真實資料：往台北方向沒有東西", parse.build_board(REAL, "R10", "south")[0]["services"], [])
 
 print("\n%d 通過，%d 失敗" % (passed, failed))
 sys.exit(1 if failed else 0)
