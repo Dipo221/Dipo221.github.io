@@ -1,0 +1,68 @@
+# 每週把淡水線三張看板（淡水、紅樹林往台北，台北車站往淡水）的時刻表
+# 從 TDX 抓下來，整理成 tools/tamsui-line/timetable.json。
+#
+# 前端只讀這份靜態 JSON：TDX 一定要帶金鑰，放進前端等於公開，
+# 所以金鑰只活在這裡的 secrets（TDX_CLIENT_ID、TDX_CLIENT_SECRET）。
+name: 淡水線時刻表更新
+
+on:
+  schedule:
+    # 時刻表一年改不了幾次，一週一次很夠。內容沒變就不 commit，多跑不會多出雜訊。
+    # 週一 03:23 台北時間（UTC 週日 19:23），錯開整點的排程尖峰。
+    - cron: "23 19 * * 0"
+  # 手動觸發：第一次抓、或捷運公告改點後想馬上更新
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tamsui-line-fetch
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 全部只用標準函式庫，沒有 requirements.txt 要裝
+
+      - name: 跑 parser 測試
+        run: python scripts/tamsui-line/test_parse.py
+
+      - name: 抓時刻表
+        env:
+          TDX_CLIENT_ID: ${{ secrets.TDX_CLIENT_ID }}
+          TDX_CLIENT_SECRET: ${{ secrets.TDX_CLIENT_SECRET }}
+        run: python scripts/tamsui-line/fetch.py --raw "$RUNNER_TEMP/tdx-raw.json"
+
+      # TDX 的原始回應留一份在 Actions 上（7 天），健檢失敗時才看得到 TDX 實際回了什麼。
+      # 不進版控：裡面沒有前端要的東西，只是除錯用。
+      # 換 token 就失敗的話根本沒有這個檔，ignore 讓這步安靜略過，不蓋掉真正的錯誤。
+      - name: 保留原始回應
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tdx-raw
+          path: ${{ runner.temp }}/tdx-raw.json
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: 有變動才 commit
+        run: |
+          if [ -z "$(git status --porcelain tools/tamsui-line/timetable.json)" ]; then
+            echo "時刻表沒有變動，這輪不 commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/tamsui-line/timetable.json
+          git commit -m "chore: 更新淡水線時刻表 $(date -u '+%Y-%m-%d')"
+          git push || (git pull --rebase --autostash && git push)
