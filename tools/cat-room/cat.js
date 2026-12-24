@@ -143,6 +143,25 @@ const Cat = (function () {
   }
 
   /*
+   * 這一幀該走幾步的量，1 等於 60Hz 螢幕上的一幀。
+   *
+   * script.js 的速度（0.0045 / 0.0022）是「60Hz 的一幀走多遠」。以前每一幀就
+   * 直接加一次，等於速度跟著螢幕走：144Hz 上快 2.4 倍、30Hz 上慢一半，
+   * 而腳的動畫吃的是真實時間，所以快的那台看起來是在滑冰。
+   * 乘上這個數字之後，一秒走多遠在哪台螢幕上都一樣。
+   *
+   * 夾在 100ms 是為了切走分頁再切回來：rAF 停了多久，那一幀的 dt 就有多長，
+   * 不夾的話貓會瞬移過去。
+   */
+  const FRAME = 1000 / 60;
+  const MAX_DT = 100;
+
+  function strides(dt) {
+    if (!(dt > 0)) return 0;
+    return Math.min(dt, MAX_DT) / FRAME;
+  }
+
+  /*
    * 使用者動作能不能打斷現在的狀態。
    *
    * 睡著的貓不會理逗貓棒——這條是刻意留的挫折感，
@@ -164,6 +183,7 @@ const Cat = (function () {
     durationFor: durationFor,
     moves: moves,
     avoidHidden: avoidHidden,
+    strides: strides,
     accepts: accepts
   };
 })();

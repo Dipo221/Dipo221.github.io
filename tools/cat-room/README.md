@@ -15,7 +15,7 @@
 大家看到的一樣；`shared`（今天被摸幾次）記給所有人、只顯示給我；
 `private`（bond、禮物、離開多久的訊息）留在各自的瀏覽器。
 
-**測試**：打開 `test.html` 就會跑，目前 271 條。
+**測試**：打開 `test.html` 就會跑，目前 280 條。
 邏輯都在 `world.js` / `cat.js` / `save.js` / `sprites.js`，這四支不碰 DOM
 所以測得到；`script.js` 只負責接到頁面上。
 

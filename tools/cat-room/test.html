@@ -33,7 +33,7 @@
   <footer class="container"><p><a href="./">← 回工具</a></p></footer>
 
   <script src="world.js?v=11"></script>
-  <script src="cat.js?v=2"></script>
+  <script src="cat.js?v=3"></script>
   <script src="save.js?v=3"></script>
   <script src="sprites.js?v=6"></script>
   <script>
@@ -603,6 +603,26 @@
       }
       check("禁區裡的每一個 y 推出去都離邊界 > 0.005（script.js 的死區）",
             closest > 0.005, true);
+    }
+
+    group("行為：走多快不看螢幕更新率");
+    {
+      // 一秒鐘照不同的更新率切成一幀一幀，加起來都要是 60 步
+      const inOneSecond = (hz) => {
+        let sum = 0;
+        for (let i = 0; i < hz; i++) sum += Cat.strides(1000 / hz);
+        return Math.round(sum * 1000) / 1000;
+      };
+      check("60Hz 的一幀剛好一步", Math.round(Cat.strides(1000 / 60) * 1000) / 1000, 1);
+      check("30Hz 一秒走 60 步", inOneSecond(30), 60);
+      check("60Hz 一秒走 60 步", inOneSecond(60), 60);
+      check("144Hz 一秒走 60 步", inOneSecond(144), 60);
+      check("240Hz 一秒走 60 步", inOneSecond(240), 60);
+      // 切走分頁一小時再回來，那一幀的 dt 就是一小時。不夾的話貓會瞬移
+      check("停很久再回來不會瞬移", Cat.strides(60 * 60 * 1000), Cat.strides(100));
+      check("時間沒動就不走", Cat.strides(0), 0);
+      check("時間倒退也不會往回走", Cat.strides(-50), 0);
+      check("沒有時間差就不走，不能變成 NaN", Cat.strides(undefined), 0);
     }
 
     group("窗外的天氣（待辦第 6 項）");

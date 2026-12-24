@@ -829,10 +829,22 @@
     roomH = room.clientHeight;
   });
 
-  function enter(next, at) {
-    // 吃完就把碗收掉。放在這裡是因為 eat 結束的路徑只有這一條
-    if (cat.state === "eat" && next !== "eat") bowlEl.classList.remove("is-full");
+  /*
+   * 碗裡有沒有飼料。**倒了就一直在，直到牠把一餐吃完**——清空只有一個地方，
+   * 就是 step() 裡 eat 演完的那一刻。
+   *
+   * 以前是「離開 eat 狀態就清空」，兩頭都會錯：還沒走到碗邊就被逗貓棒引開的話
+   * 牠從來沒進過 eat，飼料永遠留在碗裡沒人理；吃到一半再餵一次則是
+   * 剛倒的那碗被當成吃完收掉，牠對著空碗低頭吃。
+   */
+  let bowlFull = false;
 
+  function setBowl(full) {
+    bowlFull = full;
+    bowlEl.classList.toggle("is-full", full);
+  }
+
+  function enter(next, at) {
     cat.state = next;
     cat.startedAt = at;
     cat.duration = Cat.durationFor(next, rand);
@@ -875,6 +887,11 @@
     cat.pending = then;
     cat.faceAt = typeof faceAt === "number" ? faceAt : null;
     cat.duration = 8000;
+  }
+
+  // 三個座標都是從 room-data.js 的碗算出來的，見上面 BOWL_* 那段
+  function goEat(at) {
+    goThenDo(BOWL_X, BOWL_Y, "eat", at, BOWL_AT);
   }
 
   /* ---------------------------------------------------------------- */
@@ -921,7 +938,8 @@
     });
   }
 
-  function follow() {
+  // k 是這一幀的步數（Cat.strides），鏡頭跟貓吃同一個，不然換台螢幕就跟不上
+  function follow(k) {
     if (!bleed) return;
     const slack = bleed.scrollWidth - bleed.clientWidth;
     if (slack <= 0) return; // 整間看得完，沒有鏡頭這回事
@@ -933,7 +951,8 @@
     // 死區：貓離畫面中心不到八分之一個視窗寬就不動鏡頭
     if (Math.abs(gap) < view / 8) return;
 
-    camAt = bleed.scrollLeft + gap * 0.05;
+    // 60Hz 的一幀補 5% 的距離。這是等比逼近，所以換算要用次方不是直接乘
+    camAt = bleed.scrollLeft + gap * (1 - Math.pow(0.95, k));
     bleed.scrollLeft = camAt;
   }
 
@@ -963,7 +982,12 @@
     return true;
   }
 
+  let lastStepAt = null;
+
   function step(t) {
+    const k = Cat.strides(lastStepAt === null ? 0 : t - lastStepAt);
+    lastStepAt = t;
+
     if (cat.pending) {
       const arrived = Math.abs(cat.targetX - cat.x) <= 0.006;
       /*
@@ -985,13 +1009,19 @@
         enter(next, t);
       }
     } else if (t - cat.startedAt > cat.duration && !keepWalking(t)) {
-      const next = Cat.pickNext(cat.state, World.energy(new Date()), state.cat.bond, rand);
-      enter(next, t);
+      if (cat.state === "eat") setBowl(false);
+      if (bowlFull) {
+        // 剛剛要去吃飯，半路被逗貓棒引開了。玩完記得碗裡還有東西
+        goEat(t);
+      } else {
+        enter(Cat.pickNext(cat.state, World.energy(new Date()), state.cat.bond, rand), t);
+      }
     }
 
     // 位移。reduced 模式整段跳過，貓留在原地但還是會呼吸、眨眼
     if (motion === "full" && Cat.moves(cat.state)) {
-      const speed = cat.state === "play" ? 0.0045 : 0.0022;
+      // 兩個數字是 60Hz 的一幀走多遠，乘 k 才是這一幀的（見 cat.js 的 strides）
+      const speed = (cat.state === "play" ? 0.0045 : 0.0022) * k;
       const dx = cat.targetX - cat.x;
       if (Math.abs(dx) > 0.005) {
         const move = Math.sign(dx) * Math.min(Math.abs(dx), speed);
@@ -1014,7 +1044,7 @@
     }
 
     render(t);
-    follow();
+    follow(k);
     requestAnimationFrame(step);
   }
 
@@ -1222,9 +1252,8 @@
     state.fed.count += 1;
     state.fed.lastAt = Date.now();
     grantBond(1);
-    bowlEl.classList.add("is-full");
-    // 三個座標都是從 room-data.js 的碗算出來的，見上面 BOWL_* 那段
-    goThenDo(BOWL_X, BOWL_Y, "eat", performance.now(), BOWL_AT);
+    setBowl(true);
+    goEat(performance.now());
     showNote(catName + " 聽到碗的聲音就過來了。");
     Save.save(state);
   }
