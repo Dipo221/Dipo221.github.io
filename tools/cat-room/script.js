@@ -1142,15 +1142,79 @@
   catEl.hidden = startedAway;
 
   /*
+   * 離開時牠在哪裡、在做什麼。給 5 分鐘內回來的人接著看（Cat.resume）。
+   *
+   * 自己一把 key、不放進 Save：存檔記的是關係，要留著；這個過 5 分鐘就沒用了。
+   */
+  const SPOT_KEY = "cat-room:spot";
+
+  function rememberSpot() {
+    try {
+      // 牠出門了就沒有「剛才的位置」，留著舊的會讓牠回來時瞬移過去
+      if (catEl.hidden) {
+        localStorage.removeItem(SPOT_KEY);
+        return;
+      }
+      localStorage.setItem(SPOT_KEY, JSON.stringify({
+        at: Date.now(),
+        state: cat.state,
+        x: cat.x,
+        y: cat.y,
+        targetX: cat.targetX,
+        targetY: cat.targetY,
+        facing: cat.facing,
+        left: Math.max(0, cat.duration - (performance.now() - cat.startedAt)),
+        pending: cat.pending,
+        faceAt: cat.faceAt,
+        food: bowlFull
+      }));
+    } catch (err) {
+      // 存不進去就是每次重新開場，跟以前一樣
+    }
+  }
+
+  function lastSpot() {
+    try {
+      return Cat.resume(JSON.parse(localStorage.getItem(SPOT_KEY)),
+                        now, World.JUST_LEFT, FLOOR.back, FLOOR.front);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  const spot = startedAway ? null : lastSpot();
+
+  /*
    * 開場狀態。一定要走 enter()，直接指定 cat.state 的話
    * data-anim 和 duration 會停在初始值，跟實際狀態對不上。
    */
-  if (scene.greet) {
+  if (spot) {
+    enter(spot.state, performance.now());
+    // enter() 會抽新的目的地和長度，接續的話要用回原本那一份
+    cat.x = spot.x;
+    cat.y = spot.y;
+    cat.targetX = spot.targetX;
+    cat.targetY = spot.targetY;
+    cat.facing = spot.facing;
+    cat.duration = spot.left;
+    cat.pending = spot.pending;
+    cat.faceAt = spot.faceAt;
+    setBowl(spot.food);
+  } else if (scene.greet) {
     // 離開超過兩天：從角落走過來，這樣「迎上來」才看得出來
     cat.x = 0.06;
     cat.y = FLOOR.back;
     enter("approach", performance.now());
   } else {
+    /*
+     * 隔了一陣子才來，牠不該每次都剛好在正中間。位置從 rand 抽，
+     * 而 rand 的種子是時間切片，所以同一個切片進來的人看到牠在同一個地方。
+     * 跟走路的目的地一樣要避開看不見的地方。
+     */
+    cat.x = 0.06 + rand() * 0.88;
+    cat.y = Cat.avoidHidden(NO_STOP, cat.x,
+                            FLOOR.back + rand() * (FLOOR.front - FLOOR.back),
+                            FLOOR.back, FLOOR.front);
     enter(World.energy(new Date()) < 0.3 ? "sleep" : "sit", performance.now());
   }
 
@@ -1582,6 +1646,7 @@
   function markSeen() {
     state.lastSeen = Date.now();
     Save.save(state);
+    rememberSpot();
   }
 
   /*
@@ -1618,6 +1683,17 @@
     }
     markSeen();
     syncLight();
+  });
+
+  /*
+   * 按「上一頁」回來時，瀏覽器會把整頁原封不動地還原（bfcache），程式不會重跑。
+   * 從選單點「回首頁」離開的話，抽屜就還開著蓋在房間上，
+   * 第一下點碗或逗貓棒只會關掉抽屜，看起來像貓不理人。
+   */
+  window.addEventListener("pageshow", function (e) {
+    if (e.persisted && menuPanel && menuPanel.classList.contains("is-open")) {
+      setMenuPanel(false);
+    }
   });
 
   // pagehide 在手機上比 beforeunload 可靠

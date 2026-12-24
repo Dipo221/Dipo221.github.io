@@ -368,6 +368,14 @@ const World = (function () {
   }
 
   /*
+   * 這麼短的時間當作根本沒離開。兩個地方共用：下面的回訪場景不生事件，
+   * script.js 讓貓接著剛才的位置與動作（見 cat.js 的 resume）。
+   * 拆成兩個數字的話會有一段時間自相矛盾——牠明明還在原地睡，
+   * 訊息卻說「牠換了個位置」。
+   */
+  const JUST_LEFT = 5 * MINUTE;
+
+  /*
    * 回訪場景。elapsed 是離開了多久，seed 決定這次抽到什麼。
    *
    * opts.owner 為 false 時（訪客）算法完全一樣，但 message 一律是 null——
@@ -386,7 +394,7 @@ const World = (function () {
     const say = (text) => (owner ? text : null);
 
     // 五分鐘內當作根本沒離開。硬要生一個事件只會變成洗版面的假訊息
-    if (elapsed < 5 * MINUTE) {
+    if (elapsed < JUST_LEFT) {
       return { tier: "none", message: null, gift: null, bondDelta: 0, greet: false };
     }
 
@@ -531,6 +539,7 @@ const World = (function () {
     ARRIVED: ARRIVED,
     GIFTS: GIFTS,
     UPDATES: UPDATES,
+    JUST_LEFT: JUST_LEFT,
     MINUTE: MINUTE,
     HOUR: HOUR,
     DAY: DAY

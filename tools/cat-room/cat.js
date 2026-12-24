@@ -162,6 +162,43 @@ const Cat = (function () {
   }
 
   /*
+   * 剛離開又回來：接著上次的位置與動作，不要重新開場。
+   *
+   * 每次進來都從頭開場的話，下午回一次首頁再進來，睡到一半的貓會重新睡一輪，
+   * 而且又是同一個地方——看起來就是一隻卡住的貓。
+   *
+   * saved 是 script.js 離開時寫進 localStorage 的東西，所以**一個欄位都不能信**：
+   * 任何一格壞掉就整份不要（回 null），退回正常開場。
+   * 超出地板的位置夾回來，不算壞掉——房間改版之後舊位置可能剛好在牆裡。
+   */
+  function resume(saved, now, within, back, front) {
+    if (!saved || typeof saved !== "object") return null;
+    const known = (s) => typeof s === "string" && Object.prototype.hasOwnProperty.call(STATES, s);
+    const num = (n) => typeof n === "number" && isFinite(n);
+    const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
+    if (!num(saved.at) || !known(saved.state)) return null;
+    if (![saved.x, saved.y, saved.targetX, saved.targetY, saved.left].every(num)) return null;
+    // 時鐘被往回調的話 age 是負的，當成過期
+    const age = now - saved.at;
+    if (age < 0 || age >= within) return null;
+
+    return {
+      state: saved.state,
+      x: clamp(saved.x, 0.06, 0.94),
+      y: clamp(saved.y, back, front),
+      targetX: clamp(saved.targetX, 0.06, 0.94),
+      targetY: clamp(saved.targetY, back, front),
+      facing: saved.facing === -1 ? -1 : 1,
+      // 最長的一段是 sleep，壞掉的數字不能讓牠睡一整天
+      left: clamp(saved.left, 0, STATES.sleep.max),
+      pending: known(saved.pending) ? saved.pending : null,
+      faceAt: num(saved.faceAt) ? saved.faceAt : null,
+      food: saved.food === true
+    };
+  }
+
+  /*
    * 使用者動作能不能打斷現在的狀態。
    *
    * 睡著的貓不會理逗貓棒——這條是刻意留的挫折感，
@@ -184,6 +221,7 @@ const Cat = (function () {
     moves: moves,
     avoidHidden: avoidHidden,
     strides: strides,
+    resume: resume,
     accepts: accepts
   };
 })();

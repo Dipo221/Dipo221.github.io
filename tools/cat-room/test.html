@@ -32,8 +32,8 @@
   <main class="container" id="out"></main>
   <footer class="container"><p><a href="./">← 回工具</a></p></footer>
 
-  <script src="world.js?v=11"></script>
-  <script src="cat.js?v=3"></script>
+  <script src="world.js?v=12"></script>
+  <script src="cat.js?v=4"></script>
   <script src="save.js?v=3"></script>
   <script src="sprites.js?v=6"></script>
   <script>
@@ -603,6 +603,40 @@
       }
       check("禁區裡的每一個 y 推出去都離邊界 > 0.005（script.js 的死區）",
             closest > 0.005, true);
+    }
+
+    group("行為：剛離開又回來，接著剛才的位置");
+    {
+      const T = 1000000;
+      const W = World.JUST_LEFT;
+      const good = {
+        at: T, state: "sleep", x: 0.3, y: 0.8, targetX: 0.3, targetY: 0.8,
+        facing: -1, left: 42000, pending: null, faceAt: null, food: false
+      };
+      const go = (over, later) =>
+        Cat.resume(Object.assign({}, good, over), T + (later || 1000), W, 0.68, 0.99);
+
+      check("一分鐘後回來還在原位", go({}, 60000).x, 0.3);
+      check("還在做同一件事", go({}, 60000).state, "sleep");
+      check("剩多久就是多久，不會重新睡一輪", go({}, 60000).left, 42000);
+      check("面向也記得", go({}).facing, -1);
+      check("走去吃飯的半路離開，回來還記得要吃",
+            go({ state: "walk", pending: "eat", food: true }).pending, "eat");
+      check("碗裡的飼料還在", go({ food: true }).food, true);
+      check("剛好到門檻就算離開了", go({}, W), null);
+      // 門檻要跟回訪場景同一個，不然會在牠還沒動的時候說「牠換了個位置」
+      check("接得上的時候不會有回訪訊息", World.returnScene(W - 1, 1).tier, "none");
+      check("接不上的時候才開始有", World.returnScene(W, 1).tier, "brief");
+
+      check("沒有紀錄", Cat.resume(null, T, W, 0.68, 0.99), null);
+      check("來自未來的紀錄不算", go({ at: T + 999999 }), null);
+      check("不認得的動作不算", go({ state: "fly" }), null);
+      check("物件內建的名字也不算動作", go({ state: "constructor" }), null);
+      check("位置壞掉不算", go({ x: "0.3" }), null);
+      check("缺欄位不算", go({ left: undefined }), null);
+      check("跑出地板的位置夾回來", go({ y: 0.1 }).y, 0.68);
+      check("離譜的剩餘時間夾在一段睡覺以內", go({ left: 1e12 }).left, Cat.STATES.sleep.max);
+      check("不認得的下一步就當沒有", go({ pending: "fly" }).pending, null);
     }
 
     group("行為：走多快不看螢幕更新率");
